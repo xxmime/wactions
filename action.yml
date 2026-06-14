@@ -1,0 +1,47 @@
+name: 'echeckout-actions'
+description: 'Accelerate downloading specified GitHub Actions to local cache for reuse across jobs'
+author: 'echeckout-actions'
+
+inputs:
+  actions:
+    description: >-
+      List of actions to download, one per line.
+      Format: owner/repo@ref (e.g., actions/checkout@v4).
+      Also supports version ranges like actions/checkout@>v4.0.0
+    required: true
+  github-token:
+    description: 'GitHub token for API access (to avoid rate limits)'
+    required: false
+    default: ${{ github.token }}
+  cache-key-prefix:
+    description: 'Prefix for the cache key'
+    required: false
+    default: 'echeckout-actions'
+  target-dir:
+    description: 'Directory to store downloaded actions (relative to workspace)'
+    required: false
+    default: '.echeckout-actions'
+  parallel:
+    description: 'Number of parallel downloads (1 = sequential)'
+    required: false
+    default: '4'
+  skip-cache:
+    description: 'Skip caching downloaded actions (always re-download)'
+    required: false
+    default: 'false'
+
+outputs:
+  cache-hit:
+    description: 'Whether all actions were restored from cache'
+  actions-dir:
+    description: 'Directory where actions are stored'
+  downloaded-actions:
+    description: 'List of successfully downloaded/restored actions'
+
+runs:
+  using: 'node20'
+  main: 'dist/index.js'
+
+branding:
+  icon: 'download-cloud'
+  color: 'blue'
