@@ -62,15 +62,52 @@ function parseActionsInput(actionsInput) {
 }
 
 /**
+ * Build the API base URL, taking proxy into account.
+ * The proxy-url is a prefix prepended to the original GitHub URL.
+ * Example: proxy-url=https://ghp.xxx.net/
+ *   API: https://ghp.xxx.net/https://api.github.com/repos/owner/repo/...
+ * Without proxy: https://api.github.com/repos/owner/repo/...
+ *
+ * @param {string} proxyUrl - Optional proxy prefix URL (e.g., https://ghp.xxx.net/)
+ * @returns {string} API base URL
+ */
+function getApiBaseUrl(proxyUrl) {
+  if (proxyUrl) {
+    // Proxy prefix + original API URL
+    return `${proxyUrl.replace(/\/+$/, '')}/https://api.github.com`;
+  }
+  return 'https://api.github.com';
+}
+
+/**
+ * Build a tarball download URL, routing through proxy if configured.
+ * @param {string} owner
+ * @param {string} repo
+ * @param {string} ref
+ * @param {string} proxyUrl - Optional proxy prefix URL (e.g., https://ghp.xxx.net/)
+ * @returns {string} Tarball download URL
+ */
+function getTarballUrl(owner, repo, ref, proxyUrl) {
+  const originalUrl = `https://api.github.com/repos/${owner}/${repo}/tarball/${ref}`;
+  if (proxyUrl) {
+    // Proxy: https://ghp.xxx.net/https://api.github.com/repos/owner/repo/tarball/ref
+    return `${proxyUrl.replace(/\/+$/, '')}/${originalUrl}`;
+  }
+  // Direct: https://api.github.com/repos/owner/repo/tarball/ref
+  return originalUrl;
+}
+
+/**
  * Resolve a tag/branch ref to a commit SHA using GitHub API.
  * This ensures cache keys are stable across tag updates.
  * @param {string} owner
  * @param {string} repo
  * @param {string} ref
  * @param {string} token
+ * @param {string} proxyUrl - Optional proxy base URL
  * @returns {Promise<string>} The resolved commit SHA
  */
-async function resolveRefToSha(owner, repo, ref, token) {
+async function resolveRefToSha(owner, repo, ref, token, proxyUrl) {
   // If ref looks like a 40-char SHA, return as-is
   if (/^[0-9a-f]{40}$/i.test(ref)) {
     return ref;
@@ -81,9 +118,11 @@ async function resolveRefToSha(owner, repo, ref, token) {
     headers['Authorization'] = `Bearer ${token}`;
   }
 
+  const apiBase = getApiBaseUrl(proxyUrl);
+
   // Try as tag first
   for (const refType of ['tags', 'heads']) {
-    const url = `https://api.github.com/repos/${owner}/${repo}/git/ref/${refType}/${ref}`;
+    const url = `${apiBase}/repos/${owner}/${repo}/git/ref/${refType}/${ref}`;
     try {
       const data = await githubApiGet(url, headers);
       if (data && data.object && data.object.sha) {
@@ -145,9 +184,10 @@ function githubApiGet(url, headers) {
  * @param {object} action - Parsed action ref { owner, repo, ref, full }
  * @param {string} targetDir - Base directory for storing actions
  * @param {string} token - GitHub token
+ * @param {string} proxyUrl - Optional proxy base URL for accelerated downloads
  * @returns {Promise<string>} Path where the action was extracted
  */
-async function downloadAction(action, targetDir, token) {
+async function downloadAction(action, targetDir, token, proxyUrl) {
   const { owner, repo, ref } = action;
   const actionDir = path.join(targetDir, owner, repo);
 
@@ -169,9 +209,13 @@ async function downloadAction(action, targetDir, token) {
   mkdirSync(tempDir, { recursive: true });
 
   try {
-    // Download tarball
-    const tarballUrl = `https://api.github.com/repos/${owner}/${repo}/tarball/${ref}`;
+    // Download tarball (use proxy if configured)
+    const tarballUrl = getTarballUrl(owner, repo, ref, proxyUrl);
     const tarballPath = path.join(tempDir, 'action.tar.gz');
+
+    if (proxyUrl) {
+      core.info(`Using GitHub proxy: ${proxyUrl}`);
+    }
 
     await downloadFile(tarballUrl, tarballPath, token);
 
@@ -264,9 +308,10 @@ async function downloadFile(url, destPath, token) {
  * @param {string} targetDir - Base directory for storing actions
  * @param {string} token - GitHub token
  * @param {number} concurrency - Number of parallel downloads
+ * @param {string} proxyUrl - Optional proxy base URL for accelerated downloads
  * @returns {Promise<Array<string>>} Paths to downloaded actions
  */
-async function downloadActionsParallel(actions, targetDir, token, concurrency) {
+async function downloadActionsParallel(actions, targetDir, token, concurrency, proxyUrl) {
   const results = [];
   const errors = [];
 
@@ -275,7 +320,7 @@ async function downloadActionsParallel(actions, targetDir, token, concurrency) {
     const batch = actions.slice(i, i + concurrency);
     const batchPromises = batch.map(async (action) => {
       try {
-        const actionPath = await downloadAction(action, targetDir, token);
+        const actionPath = await downloadAction(action, targetDir, token, proxyUrl);
         return { action, path: actionPath, success: true };
       } catch (error) {
         return { action, error: error.message, success: false };
@@ -401,6 +446,8 @@ module.exports = {
   parseActionRef,
   parseActionsInput,
   resolveRefToSha,
+  getApiBaseUrl,
+  getTarballUrl,
   downloadAction,
   downloadActionsParallel,
   generateCacheKey,

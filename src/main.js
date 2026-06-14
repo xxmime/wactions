@@ -23,6 +23,7 @@ async function run() {
     const targetDirName = core.getInput('target-dir', { required: false }) || '.echeckout-actions';
     const parallel = parseInt(core.getInput('parallel', { required: false }) || '4', 10);
     const skipCache = (core.getInput('skip-cache', { required: false }) || 'false').toLowerCase() === 'true';
+    const proxyUrl = (core.getInput('github-proxy-url', { required: false }) || '').trim();
 
     const workspace = process.env.GITHUB_WORKSPACE || process.cwd();
     const targetDir = path.isAbsolute(targetDirName)
@@ -40,12 +41,15 @@ async function run() {
     for (const action of actions) {
       core.info(`  - ${action.full}`);
     }
+    if (proxyUrl) {
+      core.info(`Using GitHub proxy: ${proxyUrl}`);
+    }
 
     // Resolve refs to SHAs for stable cache keys
     core.startGroup('Resolving action references');
     for (const action of actions) {
       try {
-        const sha = await resolveRefToSha(action.owner, action.repo, action.ref, token);
+        const sha = await resolveRefToSha(action.owner, action.repo, action.ref, token, proxyUrl);
         action.sha = sha;
         core.info(`  ${action.full} -> ${sha.substring(0, 12)}...`);
       } catch (e) {
@@ -92,7 +96,7 @@ async function run() {
     if (!cacheHit) {
       core.startGroup('Downloading actions');
       const startTime = Date.now();
-      downloadedPaths = await downloadActionsParallel(actions, targetDir, token, parallel);
+      downloadedPaths = await downloadActionsParallel(actions, targetDir, token, parallel, proxyUrl);
       const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
       core.info(`Download completed in ${elapsed}s`);
       core.endGroup();

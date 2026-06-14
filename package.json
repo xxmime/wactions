@@ -4,7 +4,7 @@
   "description": "GitHub Action to accelerate downloading specified actions to local for reuse across jobs",
   "main": "dist/index.js",
   "scripts": {
-    "build": "ncc build src/main.js -o dist --source-map",
+    "build": "ncc build src/main.js -o dist",
     "lint": "eslint src/",
     "test": "jest"
   },

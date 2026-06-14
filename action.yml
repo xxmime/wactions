@@ -1,6 +1,6 @@
-name: 'echeckout-actions'
+name: 'wactions'
 description: 'Accelerate downloading specified GitHub Actions to local cache for reuse across jobs'
-author: 'echeckout-actions'
+author: 'wactions'
 
 inputs:
   actions:
@@ -16,15 +16,23 @@ inputs:
   cache-key-prefix:
     description: 'Prefix for the cache key'
     required: false
-    default: 'echeckout-actions'
+    default: 'wactions'
   target-dir:
     description: 'Directory to store downloaded actions (relative to workspace)'
     required: false
-    default: '.echeckout-actions'
+    default: '.github/actions'
   parallel:
     description: 'Number of parallel downloads (1 = sequential)'
     required: false
     default: '4'
+  github-proxy-url:
+    description: >-
+      Proxy prefix URL for accelerated GitHub downloads.
+      The original GitHub URL is appended after this prefix.
+      Example: https://ghp.xxx.net/
+      Results in: https://ghp.xxx.net/https://api.github.com/repos/owner/repo/tarball/ref
+    required: false
+    default: ''
   skip-cache:
     description: 'Skip caching downloaded actions (always re-download)'
     required: false
