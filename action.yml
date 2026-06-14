@@ -20,7 +20,7 @@ inputs:
   target-dir:
     description: 'Directory to store downloaded actions (relative to workspace)'
     required: false
-    default: '.github/actions'
+    default: '.actions'
   parallel:
     description: 'Number of parallel downloads (1 = sequential)'
     required: false
